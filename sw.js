@@ -1,4 +1,4 @@
-const CACHE = 'avaliacao-go-v1-9';
+const CACHE = 'avaliacao-go-v1-7';
 const ASSETS = ['./', './index.html', './manifest.webmanifest'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)));
