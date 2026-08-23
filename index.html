@@ -55,8 +55,8 @@ label{font-weight:700;font-size:13px;display:block;margin-bottom:5px} input,text
 </head>
 <body>
 <header>
-  <h1>Avaliação Ambulatorial de Ginecologia <span class="version-tag">V1.7</span></h1>
-  <div class="modebar"><span class="pill" id="modeLabel">Modo Professor</span><span class="pill">V1.7</span><span class="pill" id="statusLabel">Em andamento</span></div>
+  <h1>Avaliação Ambulatorial de Ginecologia <span class="version-tag">V1.9</span></h1>
+  <div class="modebar"><span class="pill" id="modeLabel">Modo Professor</span><span class="pill">V1.9</span><span class="pill" id="statusLabel">Em andamento</span></div>
 </header>
 <div class="wrap" id="app">
   <div class="card teacher-only no-print">
@@ -138,11 +138,10 @@ label{font-weight:700;font-size:13px;display:block;margin-bottom:5px} input,text
     <p>Declaro ter recebido ciência desta avaliação e do feedback apresentado.</p>
     <div class="grid">
       <div><label>Nome do aluno(a) para ciência</label><input id="cienciaNome"></div>
-      <div><label>Data/hora da ciência</label><input id="cienciaData" readonly></div>
+      <div><label>Data/hora da ciência eletrônica</label><input id="cienciaData" readonly placeholder="Preenchida automaticamente se registrada no APP"></div>
     </div>
-    <div class="signbox" style="margin-top:12px"><label>Assinatura manuscrita na impressão</label><div style="height:48px;border-bottom:1px solid #777"></div></div>
     <div class="teacher-only actions no-print">
-      <button class="btn ok" onclick="registrarCiencia()">Registrar ciência</button>
+      <button class="btn ok" onclick="registrarCiencia()">Registrar ciência eletrônica</button>
       <button class="btn secondary" onclick="voltarProfessor()">Voltar ao modo professor</button>
       <button class="btn danger" onclick="reabrirAvaliacao()">Reabrir avaliação</button>
     </div>
@@ -192,7 +191,39 @@ function renderSaved(){let el=document.getElementById('savedList'),a=allSaved();
 function esc(s){return String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
 function abrirSalva(id){let d=allSaved().find(x=>x.id===id);if(d){setData(d);voltarProfessor();window.scrollTo({top:0,behavior:'smooth'})}}
 function excluirSalva(id){let a=allSaved().filter(x=>x.id!==id);localStorage.setItem('avaliacoesGO',JSON.stringify(a));if(currentId===id)currentId=null;renderSaved()}
-function exportarBackup(){let blob=new Blob([JSON.stringify(allSaved(),null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='backup_avaliacoes_GO_'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(u)}
+
+function limparNomeArquivo(txt){
+  return String(txt||'')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[^a-zA-Z0-9_-]+/g,'-')
+    .replace(/-+/g,'-')
+    .replace(/^-|-$/g,'');
+}
+function dataArquivo(){
+  const raw=document.getElementById('data')?.value || new Date().toISOString().slice(0,10);
+  if(/^\d{4}-\d{2}-\d{2}$/.test(raw)){
+    const [y,m,d]=raw.split('-');
+    return `${d}-${m}-${y}`;
+  }
+  return limparNomeArquivo(raw);
+}
+function baseNomeAvaliacao(){
+  const aluno=limparNomeArquivo(document.getElementById('aluno')?.value)||'Aluno';
+  const turma=limparNomeArquivo(document.getElementById('turma')?.value);
+  return `Avaliacao-GO_${aluno}${turma?'_'+turma:''}_${dataArquivo()}`;
+}
+
+function exportarBackup(){
+  const prof=limparNomeArquivo(document.getElementById('professor')?.value)||'Professor';
+  const agora=new Date();
+  const stamp=agora.toISOString().slice(0,16).replace('T','_').replace(':','h');
+  let blob=new Blob([JSON.stringify(allSaved(),null,2)],{type:'application/json'}),
+      u=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=u;
+  a.download=`Backup-Avaliacoes-GO_${prof}_${stamp}.json`;
+  a.click();
+  URL.revokeObjectURL(u);
+}
 document.getElementById('importFile').addEventListener('change',async e=>{let f=e.target.files[0];if(!f)return;try{let incoming=JSON.parse(await f.text());if(!Array.isArray(incoming))throw 0;let map=new Map(allSaved().map(x=>[x.id,x]));incoming.forEach(x=>map.set(x.id,x));localStorage.setItem('avaliacoesGO',JSON.stringify([...map.values()]));renderSaved();alert('Backup importado.')}catch{alert('Arquivo de backup inválido.')}e.target.value=''})
 
 function addFeedback(id,text){
@@ -287,14 +318,14 @@ function gerarRelatorio(){
     </div>`:''}
     <div class="report-section"><h3>Ciência do aluno(a)</h3>
       <p>Declaro ter recebido ciência desta avaliação e do feedback apresentado.</p>
-      <p><b>Aluno(a):</b> ${val('cienciaNome')} &nbsp;&nbsp; <b>Data/hora da ciência:</b> ${ciencia?esc(ciencia):'Não registrada'}</p>
+      ${ciencia?`<p><b>Ciência eletrônica registrada em:</b> ${esc(ciencia)}</p>`:''}
     </div>
     <div class="report-sign"><div>Assinatura do(a) aluno(a)</div><div>Assinatura do(a) professor(a)</div></div>`;
 }
 function imprimirRelatorio(){
   gerarRelatorio();
   const conteudo=document.getElementById('reportContent').innerHTML;
-  const titulo='Avaliação de Desempenho – Atendimento Ambulatorial de Ginecologia';
+  const titulo=baseNomeAvaliacao();
   const w=window.open('','_blank');
   if(!w){alert('O navegador bloqueou a abertura do relatório. Permita pop-ups para este aplicativo e tente novamente.');return;}
   w.document.open();
@@ -341,7 +372,7 @@ p{line-height:1.5}
 </div>
 <div class="page">
  <h1>AVALIAÇÃO DE DESEMPENHO</h1>
- <div class="subtitle">ATENDIMENTO AMBULATORIAL DE GINECOLOGIA · V1.7</div>
+ <div class="subtitle">ATENDIMENTO AMBULATORIAL DE GINECOLOGIA · V1.9</div>
  ${conteudo}
 </div>
 </body>
